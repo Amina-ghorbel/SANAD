@@ -3,7 +3,9 @@ import 'package:material_ui/material_ui.dart';
 
 import 'models/besoin.dart';
 import 'screens/beneficiaire/accueil_screen.dart';
+import 'screens/beneficiaire/chat_screen.dart';
 import 'screens/beneficiaire/declarer_screen.dart';
+import 'screens/beneficiaire/evaluer_screen.dart';
 import 'screens/beneficiaire/mes_demandes_screen.dart';
 import 'screens/beneficiaire/profil_screen.dart';
 import 'screens/beneficiaire/suivi_screen.dart';
@@ -95,13 +97,13 @@ final routeur = GoRouter(
                 routes: [
                   GoRoute(
                     path: 'chat',
-                    builder: (context, state) => EcranAFaire(
-                        titre: 'Chat – demande ${state.pathParameters['id']}'),
+                    builder: (context, state) =>
+                        ChatScreen(besoinId: state.pathParameters['id']!),
                   ),
                   GoRoute(
                     path: 'evaluer',
                     builder: (context, state) =>
-                        const EcranAFaire(titre: 'Évaluer l\'intervenant'),
+                        EvaluerScreen(besoinId: state.pathParameters['id']!),
                   ),
                 ],
               ),
