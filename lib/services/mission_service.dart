@@ -1,7 +1,6 @@
 // Ameni · Espace intervenant · service Firebase.
 // Respecte le contrat de données : besoins/{id}, avis/{id}, utilisateurs/{uid}.
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:geolocator/geolocator.dart';
@@ -17,6 +16,7 @@ class BesoinVue {
   final String demandeurId;
   final double? budget;
   final bool estBenevole;
+  final bool estUrgent;
   final String statut; // enAttente | accepte | enCours | termine
   final String? intervenantId;
   final GeoPoint? lieu;
@@ -31,6 +31,7 @@ class BesoinVue {
     required this.demandeurId,
     required this.estBenevole,
     required this.statut,
+    this.estUrgent = false,
     this.budget,
     this.intervenantId,
     this.lieu,
@@ -49,6 +50,7 @@ class BesoinVue {
       demandeurId: (m['demandeurId'] ?? '') as String,
       budget: (m['budget'] as num?)?.toDouble(),
       estBenevole: (m['estBenevole'] ?? false) as bool,
+      estUrgent: (m['estUrgent'] ?? false) as bool,
       statut: (m['statut'] ?? 'enAttente') as String,
       intervenantId: m['intervenantId'] as String?,
       lieu: m['lieu'] as GeoPoint?,
@@ -83,12 +85,12 @@ class MissionService {
       _db.collection('besoins');
 
   // ------------------------------------------------------ besoins près de vous
-  /// Besoins `enAttente`, triés par distance, filtrés par rayon (km).
-  /// Les besoins sans `lieu` restent visibles (distance inconnue) en fin de liste.
-  Stream<List<BesoinVue>> besoinsProches({
-    required Position? position,
-    required double rayonKm,
-  }) {
+  /// Besoins `enAttente` avec leur distance (km) calculée côté client.
+  /// Tri : urgents d'abord, puis du plus proche au plus loin. Les besoins sans
+  /// `lieu` restent visibles (distance inconnue) en fin de liste.
+  /// Le filtre par rayon est appliqué par l'écran avec [filtrerParRayon], pour
+  /// ne pas recréer l'abonnement Firestore à chaque mouvement du curseur.
+  Stream<List<BesoinVue>> besoinsProches({required Position? position}) {
     return _besoins
         .where('statut', isEqualTo: 'enAttente')
         .snapshots()
@@ -101,15 +103,20 @@ class MissionService {
           km = Geolocator.distanceBetween(position.latitude,
                   position.longitude, lieu.latitude, lieu.longitude) /
               1000;
-          if (km > rayonKm) continue;
         }
         liste.add(BesoinVue.fromDoc(d, distanceKm: km));
       }
-      liste.sort((a, b) =>
-          (a.distanceKm ?? 1e9).compareTo(b.distanceKm ?? 1e9));
+      liste.sort((a, b) {
+        if (a.estUrgent != b.estUrgent) return a.estUrgent ? -1 : 1;
+        return (a.distanceKm ?? 1e9).compareTo(b.distanceKm ?? 1e9);
+      });
       return liste;
     });
   }
+
+  /// Garde les besoins dans le rayon (ceux sans distance connue restent).
+  static List<BesoinVue> filtrerParRayon(List<BesoinVue> l, double rayonKm) =>
+      l.where((b) => b.distanceKm == null || b.distanceKm! <= rayonKm).toList();
 
   // ----------------------------------------------------------------- accepter
   /// RÈGLE CLÉ : un seul intervenant par demande.
@@ -188,7 +195,7 @@ class MissionService {
       'ticketDate': FieldValue.serverTimestamp(),
     };
     if (photo != null) {
-      final octets = await File(photo.path).readAsBytes();
+      final octets = await photo.readAsBytes();
       if (octets.length > 700 * 1024) {
         throw StateError('Photo trop lourde, reprenez-la de plus loin.');
       }
@@ -222,7 +229,7 @@ class MissionService {
   /// Dépose la pièce d'identité ; `estVerifie` reste false jusqu'à validation
   /// par un administrateur (jamais modifiable depuis l'application).
   Future<void> soumettrePieceIdentite(XFile photo) async {
-    final octets = await File(photo.path).readAsBytes();
+    final octets = await photo.readAsBytes();
     if (octets.length > 700 * 1024) {
       throw StateError('Photo trop lourde, reprenez-la de plus loin.');
     }

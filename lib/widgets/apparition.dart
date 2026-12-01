@@ -1,5 +1,4 @@
 import 'package:material_ui/material_ui.dart';
-
 /// Fait apparaître son contenu en fondu + léger glissement vers le haut,
 /// après un [delai]. Utilisé pour l'arrivée « en cascade » des éléments.
 ///

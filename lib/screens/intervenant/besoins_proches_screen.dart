@@ -18,25 +18,34 @@ class BesoinsProchesScreen extends StatefulWidget {
 
 class _BesoinsProchesScreenState extends State<BesoinsProchesScreen> {
   final _service = MissionService();
+  final _mapController = MapController();
   Position? _position;
   String? _raison;
   bool _chargementPosition = true;
   double _rayonKm = 5;
   bool _vueCarte = true;
+  // Flux créé une seule fois par position : le curseur ne réabonne plus Firestore.
+  late Stream<List<BesoinVue>> _flux = _service.besoinsProches(position: null);
 
   @override
   void initState() {
     super.initState();
-    // LocalisationService ne lève jamais d'exception : position OU raison.
-    LocalisationService.positionActuelle().then((r) {
-      if (!mounted) return;
-      setState(() {
-        _position = r.position;
-        _raison = r.raison;
-        _chargementPosition = false;
-      });
-      if (r.position != null) _service.majPosition(r.position!);
+    _recupererPosition();
+  }
+
+  Future<void> _recupererPosition() async {
+    setState(() => _chargementPosition = true);
+    final r = await LocalisationService.positionActuelle();
+    if (!mounted) return;
+    setState(() {
+      _position = r.position;
+      _raison = r.raison;
+      _chargementPosition = false;
+      _flux = _service.besoinsProches(position: r.position);
     });
+    if (r.position != null) {
+      _service.majPosition(r.position!);
+    }
   }
 
   @override
@@ -62,28 +71,41 @@ class _BesoinsProchesScreenState extends State<BesoinsProchesScreen> {
                 if (_position == null)
                   MaterialBanner(
                     content: Text(
-                        '${_raison ?? 'Position indisponible.'} Toutes les demandes sont affichées.'),
+                      '${_raison ?? 'Position indisponible.'} Carte centrée sur Tunis par défaut.',
+                    ),
                     leading: const Icon(Icons.location_off),
-                    actions: const [SizedBox.shrink()],
+                    actions: [
+                      TextButton(
+                        onPressed: _recupererPosition,
+                        child: const Text('Réessayer'),
+                      ),
+                    ],
                   ),
                 Expanded(
                   child: StreamBuilder<List<BesoinVue>>(
-                    stream: _service.besoinsProches(
-                        position: _position, rayonKm: _rayonKm),
+                    stream: _flux,
                     builder: (context, snap) {
                       if (snap.hasError) {
                         return ErreurFirestore(snap.error);
                       }
                       if (!snap.hasData) {
                         return const Center(
-                            child: CircularProgressIndicator());
+                          child: CircularProgressIndicator(),
+                        );
                       }
-                      final l = snap.data!;
+                      final l = MissionService.filtrerParRayon(snap.data!, _rayonKm);
+
+                      // On affiche toujours la carte, même s'il n'y a aucune demande
+                      if (_vueCarte) {
+                        return _carte(l);
+                      }
+
                       if (l.isEmpty) {
                         return const Center(
-                            child: Text('Aucune demande dans ce rayon.'));
+                          child: Text('Aucune demande dans ce rayon.'),
+                        );
                       }
-                      return _vueCarte ? _carte(l) : _liste(l);
+                      return _liste(l);
                     },
                   ),
                 ),
@@ -123,6 +145,7 @@ class _BesoinsProchesScreenState extends State<BesoinsProchesScreen> {
     final centre = _position != null
         ? LatLng(_position!.latitude, _position!.longitude)
         : const LatLng(36.8065, 10.1815); // Tunis par défaut
+
     final marqueurs = <Marker>[
       for (final b in l.where((b) => b.lieu != null))
         Marker(
@@ -134,29 +157,57 @@ class _BesoinsProchesScreenState extends State<BesoinsProchesScreen> {
             label: 'Demande ${b.categorie}',
             child: GestureDetector(
               onTap: () => _ouvrirFiche(b),
-              child: const Icon(Icons.location_on, size: 44, color: SanadCouleurs.corail),
+              child: const Icon(
+                Icons.location_on,
+                size: 44,
+                color: SanadCouleurs.corail,
+              ),
             ),
           ),
         ),
       if (_position != null)
         Marker(
           point: centre,
-          width: 32,
-          height: 32,
-          child: const Icon(Icons.my_location, color: SanadCouleurs.noir),
+          width: 36,
+          height: 36,
+          child: const Icon(
+            Icons.my_location,
+            size: 32,
+            color: SanadCouleurs.noir,
+          ),
         ),
     ];
-    return FlutterMap(
-      options: MapOptions(initialCenter: centre, initialZoom: 13),
+
+    return Stack(
       children: [
-        TileLayer(
-          urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-          userAgentPackageName: 'tn.sanad.application',
+        FlutterMap(
+          mapController: _mapController,
+          options: MapOptions(initialCenter: centre, initialZoom: 13),
+          children: [
+            TileLayer(
+              urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+              userAgentPackageName: 'tn.sanad.application',
+            ),
+            MarkerLayer(markers: marqueurs),
+            const RichAttributionWidget(attributions: [
+              TextSourceAttribution('© OpenStreetMap contributors'),
+            ]),
+          ],
         ),
-        MarkerLayer(markers: marqueurs),
-        const RichAttributionWidget(attributions: [
-          TextSourceAttribution('© OpenStreetMap contributors'),
-        ]),
+        Positioned(
+          right: 16,
+          bottom: 16,
+          child: FloatingActionButton.small(
+            tooltip: 'Recentrer sur ma position',
+            onPressed: () async {
+              await _recupererPosition();
+              if (!mounted || _position == null) return;
+              _mapController.move(
+                  LatLng(_position!.latitude, _position!.longitude), 14);
+            },
+            child: const Icon(Icons.gps_fixed),
+          ),
+        ),
       ],
     );
   }
@@ -165,21 +216,27 @@ class _BesoinsProchesScreenState extends State<BesoinsProchesScreen> {
         context: context,
         builder: (_) => Padding(
           padding: const EdgeInsets.all(16),
-          child: _CarteBesoin(besoin: b),
+          child: _CarteBesoin(besoin: b, dansFeuille: true),
         ),
       );
 }
 
 class _CarteBesoin extends StatelessWidget {
-  const _CarteBesoin({required this.besoin});
+  const _CarteBesoin({required this.besoin, this.dansFeuille = false});
   final BesoinVue besoin;
+  final bool dansFeuille;
 
   @override
   Widget build(BuildContext context) {
     final b = besoin;
+    void ouvrir() {
+      if (dansFeuille) Navigator.of(context).pop(); // ferme la fiche avant d'ouvrir
+      context.push('/besoins/${b.id}');
+    }
+
     return Card(
       child: InkWell(
-        onTap: () => context.push('/besoins/${b.id}'),
+        onTap: ouvrir,
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(
@@ -188,14 +245,26 @@ class _CarteBesoin extends StatelessWidget {
               Row(children: [
                 CircleAvatar(
                   backgroundColor: couleurCategorie(b.categorie),
-                  child: Icon(iconeCategorie(b.categorie),
-                      color: SanadCouleurs.noir),
+                  child: Icon(
+                    iconeCategorie(b.categorie),
+                    color: SanadCouleurs.noir,
+                  ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: Text(b.categorie,
-                      style: Theme.of(context).textTheme.titleMedium),
+                  child: Text(
+                    b.categorie,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
                 ),
+                if (b.estUrgent)
+                  const Padding(
+                    padding: EdgeInsets.only(right: 8),
+                    child: Chip(
+                      avatar: Icon(Icons.priority_high, size: 20),
+                      label: Text('Urgent'),
+                    ),
+                  ),
                 if (b.distanceKm != null)
                   Text('${b.distanceKm!.toStringAsFixed(1)} km'),
               ]),
@@ -209,7 +278,7 @@ class _CarteBesoin extends StatelessWidget {
               BoutonLarge(
                 icone: Icons.visibility,
                 texte: 'Voir la demande',
-                onPressed: () => context.push('/besoins/${b.id}'),
+                onPressed: ouvrir,
               ),
             ],
           ),

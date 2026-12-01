@@ -1,7 +1,6 @@
 // Petits composants locaux (accessibilité : icône toujours + texte, cibles >= 48 dp).
 // Style aligné sur la maquette « Mission » : boutons arrondis, contour noir, puce de statut.
 import 'package:material_ui/material_ui.dart';
-
 import '../../models/besoin.dart';
 import '../../theme.dart';
 import '../../widgets/categorie_visuel.dart';
