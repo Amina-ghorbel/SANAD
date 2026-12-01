@@ -1,0 +1,11 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // RÈGLES DE DÉVELOPPEMENT (provisoires) : l'application n'utilise pas encore
+    // Firebase Auth (demo.dart), donc request.auth est vide.
+    // Valables jusqu'au 31/01/2027. À remplacer par les règles par rôle (semaine 6).
+    match /{document=**} {
+      allow read, write: if request.time < timestamp.date(2027, 1, 31);
+    }
+  }
+}
