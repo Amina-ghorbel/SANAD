@@ -5,8 +5,11 @@ import 'models/besoin.dart';
 import 'screens/beneficiaire/accueil_screen.dart';
 import 'screens/beneficiaire/declarer_screen.dart';
 import 'screens/beneficiaire/mes_demandes_screen.dart';
+import 'screens/beneficiaire/profil_screen.dart';
 import 'screens/beneficiaire/suivi_screen.dart';
 import 'screens/beneficiaire/urgence_screen.dart';
+import 'screens/commun/code_screen.dart';
+import 'screens/commun/connexion_screen.dart';
 import 'screens/commun/ecran_a_faire.dart';
 import 'screens/intervenant/besoins_proches_screen.dart';
 import 'screens/intervenant/mission_screen.dart';
@@ -32,22 +35,12 @@ final routeur = GoRouter(
     // ---------------- Commun : connexion ----------------
     GoRoute(
       path: '/connexion',
-      builder: (context, state) => const EcranAFaire(
-        titre: 'Connexion par SMS',
-        liens: {'Recevoir le code': '/code'},
-      ),
+      builder: (context, state) => const ConnexionScreen(),
     ),
     GoRoute(
       path: '/code',
-      builder: (context, state) => const EcranAFaire(
-        titre: 'Code et choix du profil',
-        // Provisoire : permet de tester les 3 interfaces sans Firebase.
-        liens: {
-          'Je suis une personne aidée': '/accueil',
-          'Je suis intervenant': '/besoins',
-          'Je suis professionnel de santé': '/patients',
-        },
-      ),
+      // extra : le numéro saisi sur l'écran de connexion.
+      builder: (context, state) => CodeScreen(telephone: state.extra as String?),
     ),
 
     // Alerte d'urgence : plein écran, accessible depuis tous les onglets.
@@ -125,7 +118,7 @@ final routeur = GoRouter(
         StatefulShellBranch(routes: [
           GoRoute(
             path: '/profil',
-            builder: (context, state) => const EcranAFaire(titre: 'Mon profil'),
+            builder: (context, state) => const ProfilScreen(),
           ),
         ]),
       ],
