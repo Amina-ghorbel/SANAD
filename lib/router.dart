@@ -7,15 +7,18 @@ import 'screens/beneficiaire/declarer_screen.dart';
 import 'screens/beneficiaire/evaluer_screen.dart';
 import 'screens/beneficiaire/mes_demandes_screen.dart';
 import 'screens/beneficiaire/profil_screen.dart';
+import 'screens/beneficiaire/sante_screen.dart';
 import 'screens/beneficiaire/suivi_screen.dart';
 import 'screens/beneficiaire/urgence_screen.dart';
 import 'screens/commun/code_screen.dart';
 import 'screens/commun/connexion_screen.dart';
-import 'screens/commun/ecran_a_faire.dart';
 import 'screens/intervenant/besoins_proches_screen.dart';
 import 'screens/intervenant/mes_missions_screen.dart';
 import 'screens/intervenant/mission_screen.dart';
 import 'screens/intervenant/profil_intervenant_screen.dart';
+import 'screens/professionnel/dossier_patient_screen.dart';
+import 'screens/professionnel/mes_patients_screen.dart';
+import 'screens/professionnel/profil_professionnel_screen.dart';
 import 'theme.dart';
 import 'widgets/sanad_shell.dart';
 
@@ -114,8 +117,7 @@ final routeur = GoRouter(
         StatefulShellBranch(routes: [
           GoRoute(
             path: '/sante',
-            builder: (context, state) => const EcranAFaire(
-                titre: 'Santé (Traitements / Rendez-vous / Médecins)'),
+            builder: (context, state) => const SanteScreen(),
           ),
         ]),
         StatefulShellBranch(routes: [
@@ -189,15 +191,12 @@ final routeur = GoRouter(
         StatefulShellBranch(routes: [
           GoRoute(
             path: '/patients',
-            builder: (context, state) => const EcranAFaire(
-              titre: 'Mes patients',
-              liens: {'Voir le patient p1 (exemple)': '/patients/p1'},
-            ),
+            builder: (context, state) => const MesPatientsScreen(),
             routes: [
               GoRoute(
                 path: ':id',
-                builder: (context, state) => EcranAFaire(
-                    titre: 'Dossier du patient ${state.pathParameters['id']}'),
+                builder: (context, state) =>
+                    DossierPatientScreen(patientId: state.pathParameters['id']!),
               ),
             ],
           ),
@@ -205,8 +204,7 @@ final routeur = GoRouter(
         StatefulShellBranch(routes: [
           GoRoute(
             path: '/pro/profil',
-            builder: (context, state) =>
-                const EcranAFaire(titre: 'Profil professionnel'),
+            builder: (context, state) => const ProfilProfessionnelScreen(),
           ),
         ]),
       ],
