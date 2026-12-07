@@ -1,5 +1,4 @@
 import 'package:material_ui/material_ui.dart';
-
 import '../theme.dart';
 
 /// Bouton URGENCE (corail), visible sur les écrans de la personne aidée.

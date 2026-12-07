@@ -1,6 +1,5 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-
 import 'models/besoin.dart';
 import 'screens/beneficiaire/accueil_screen.dart';
 import 'screens/beneficiaire/chat_screen.dart';
@@ -14,7 +13,9 @@ import 'screens/commun/code_screen.dart';
 import 'screens/commun/connexion_screen.dart';
 import 'screens/commun/ecran_a_faire.dart';
 import 'screens/intervenant/besoins_proches_screen.dart';
+import 'screens/intervenant/mes_missions_screen.dart';
 import 'screens/intervenant/mission_screen.dart';
+import 'screens/intervenant/profil_intervenant_screen.dart';
 import 'theme.dart';
 import 'widgets/sanad_shell.dart';
 
@@ -145,8 +146,9 @@ final routeur = GoRouter(
             routes: [
               GoRoute(
                 path: ':id',
-                builder: (context, state) => EcranAFaire(
-                    titre: 'Détail du besoin ${state.pathParameters['id']}'),
+                // Fiche d'une demande : accepter (transaction) puis suivre la mission.
+                builder: (context, state) =>
+                    MissionScreen(id: state.pathParameters['id']!),
               ),
             ],
           ),
@@ -154,10 +156,7 @@ final routeur = GoRouter(
         StatefulShellBranch(routes: [
           GoRoute(
             path: '/missions',
-            builder: (context, state) => const EcranAFaire(
-              titre: 'Mes missions',
-              liens: {'Voir la mission m1 (exemple)': '/missions/m1'},
-            ),
+            builder: (context, state) => const MesMissionsScreen(),
             routes: [
               GoRoute(
                 path: ':id',
@@ -170,8 +169,7 @@ final routeur = GoRouter(
         StatefulShellBranch(routes: [
           GoRoute(
             path: '/intervenant/profil',
-            builder: (context, state) =>
-                const EcranAFaire(titre: 'Profil intervenant'),
+            builder: (context, state) => const ProfilIntervenantScreen(),
           ),
         ]),
       ],

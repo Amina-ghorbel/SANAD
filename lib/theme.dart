@@ -1,5 +1,4 @@
 import 'package:material_ui/material_ui.dart';
-
 /// Couleurs de la charte graphique SANAD.
 /// On les regroupe ici pour ne jamais écrire un code couleur en dur dans un écran.
 class SanadCouleurs {
