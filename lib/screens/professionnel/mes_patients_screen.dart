@@ -1,7 +1,7 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../demo.dart';
+import '../../services/session_courante.dart';
 import '../../models/consentement.dart';
 import '../../services/auth_service.dart';
 import '../../services/sante_service.dart';
@@ -25,8 +25,7 @@ class _MesPatientsScreenState extends State<MesPatientsScreen> {
   late final _auth = widget.auth ?? AuthService();
   late final _service = widget.sante ?? SanteService();
 
-  // En mode démo (professionnel non connecté), identifiant de demo.dart.
-  late final String _uid = _auth.session?.uid ?? idProfessionnelDemo;
+  late final String _uid = _auth.session?.uid ?? SessionCourante.instance.uid ?? '';
 
   late final Stream<List<PatientAutorise>> _patients = _service.mesPatients(_uid);
 

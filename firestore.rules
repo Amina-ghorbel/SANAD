@@ -1,11 +1,174 @@
 rules_version = '2';
+
+// =============================================================================
+// SANAD : règles de sécurité Firestore (par rôle).
+//
+// Principe : tout est INTERDIT, sauf ce qui est explicitement autorisé ici.
+// Chaque requête de l'application a été vérifiée contre ces règles
+// (voir docs/SECURITE.md). Publication : console Firebase → Firestore →
+// Règles, ou « firebase deploy --only firestore:rules ».
+// =============================================================================
 service cloud.firestore {
   match /databases/{database}/documents {
-    // RÈGLES DE DÉVELOPPEMENT (provisoires) : l'application n'utilise pas encore
-    // Firebase Auth (demo.dart), donc request.auth est vide.
-    // Valables jusqu'au 31/01/2027. À remplacer par les règles par rôle (semaine 6).
-    match /{document=**} {
-      allow read, write: if request.time < timestamp.date(2027, 1, 31);
+
+    // ---------------------------------------------------------------- outils
+    function connecte() { return request.auth != null; }
+    function moi() { return request.auth.uid; }
+    function estMoi(uid) { return connecte() && moi() == uid; }
+
+    function profil() {
+      return get(/databases/$(database)/documents/utilisateurs/$(moi())).data;
+    }
+    function aLeRole(r) { return connecte() && profil().role == r; }
+
+    // Champs modifiés par une mise à jour.
+    function modifies() {
+      return request.resource.data.diff(resource.data).affectedKeys();
+    }
+
+    // Un professionnel a-t-il un consentement ACTIF de ce patient ?
+    function consentementActif(patientId) {
+      let chemin = /databases/$(database)/documents/consentements/$(patientId + '_' + moi());
+      return exists(chemin) && get(chemin).data.estActif == true;
+    }
+
+    // ---------------------------------------------------------- utilisateurs
+    match /utilisateurs/{uid} {
+      // Les noms sont nécessaires partout (suivi, missions, médecins…).
+      // Aucune donnée sensible ici : la pièce d'identité est dans /prive.
+      allow read: if connecte();
+
+      // Inscription : son propre document, un rôle valide, jamais auto-vérifié.
+      allow create: if estMoi(uid)
+        && request.resource.data.role in ['personne', 'intervenant', 'professionnel']
+        && request.resource.data.get('estVerifie', false) == false;
+
+      // Modification : ni le rôle ni la vérification (réservée à l'administrateur).
+      allow update: if estMoi(uid)
+        && !modifies().hasAny(['role', 'estVerifie']);
+
+      allow delete: if false;
+
+      match /contactsUrgence/{contactId} {
+        allow read, write: if estMoi(uid);
+      }
+
+      // Pièce d'identité : le propriétaire seulement (et l'administrateur,
+      // qui passe par la console et n'est pas soumis aux règles).
+      match /prive/{document} {
+        allow read, write: if estMoi(uid);
+      }
+    }
+
+    // --------------------------------------------------------------- besoins
+    match /besoins/{besoinId} {
+      function d() { return resource.data; }
+      function n() { return request.resource.data; }
+
+      // Lecture : le demandeur, l'intervenant assigné, ou tout intervenant
+      // tant que la demande attend quelqu'un.
+      allow read: if connecte() && (
+        d().demandeurId == moi()
+        || d().get('intervenantId', null) == moi()
+        || (d().statut == 'enAttente' && aLeRole('intervenant'))
+      );
+
+      // Création : pour soi, en attente, sans intervenant, texte raisonnable.
+      allow create: if connecte()
+        && n().demandeurId == moi()
+        && n().statut == 'enAttente'
+        && n().get('intervenantId', null) == null
+        && n().categorie in ['pharmacie', 'courses', 'transport', 'autre']
+        && n().description is string
+        && n().description.size() > 0 && n().description.size() <= 500;
+
+      allow update: if connecte() && (
+        // 1. Accepter : UN SEUL intervenant (statut enAttente → accepte).
+        (aLeRole('intervenant')
+          && d().statut == 'enAttente'
+          && n().statut == 'accepte'
+          && n().intervenantId == moi()
+          && modifies().hasOnly(['statut', 'intervenantId']))
+        // 2. Faire avancer SA mission et joindre le ticket d'achat.
+        || (d().get('intervenantId', null) == moi()
+          && modifies().hasOnly(['statut', 'dateFin', 'ticketMontant', 'ticketDate', 'ticketBase64'])
+          && (n().statut == d().statut
+              || (d().statut == 'accepte' && n().statut == 'enCours')
+              || (d().statut == 'enCours' && n().statut == 'termine')))
+        // 3. Annuler SA demande tant que personne ne l'a acceptée.
+        || (d().demandeurId == moi()
+          && d().statut == 'enAttente'
+          && n().statut == 'annule'
+          && modifies().hasOnly(['statut']))
+      );
+
+      allow delete: if false; // on garde l'historique
+
+      // Chat : uniquement les deux participants de la demande.
+      match /messages/{messageId} {
+        function participant() {
+          let b = get(/databases/$(database)/documents/besoins/$(besoinId)).data;
+          return connecte() && (b.demandeurId == moi() || b.get('intervenantId', null) == moi());
+        }
+        allow read: if participant();
+        allow create: if participant()
+          && request.resource.data.expediteurId == moi()
+          && request.resource.data.contenu is string
+          && request.resource.data.contenu.size() > 0
+          && request.resource.data.contenu.size() <= 1000;
+        allow update, delete: if false;
+      }
+    }
+
+    // ------------------------------------------------------------------ avis
+    // Un avis par demande (id = id de la demande), par le demandeur, une fois
+    // la mission terminée, pour l'intervenant qui l'a réalisée.
+    match /avis/{besoinId} {
+      function avisValide() {
+        let b = get(/databases/$(database)/documents/besoins/$(besoinId)).data;
+        let a = request.resource.data;
+        return b.demandeurId == moi()
+          && b.statut == 'termine'
+          && a.intervenantId == b.intervenantId
+          && a.besoinId == besoinId
+          && a.note is int && a.note >= 1 && a.note <= 5;
+      }
+      allow read: if connecte();
+      allow create: if connecte() && avisValide();
+      allow update, delete: if false;
+    }
+
+    // --------------------------------------------------------------- alertes
+    match /alertes/{alerteId} {
+      allow create: if connecte() && request.resource.data.demandeurId == moi();
+      allow read: if connecte() && resource.data.demandeurId == moi();
+      allow update, delete: if false;
+    }
+
+    // --------------------------------------------------------- consentements
+    // Id du document : {patientId}_{proId}. Seul le PATIENT donne ou retire
+    // son accord ; le professionnel peut seulement le lire.
+    match /consentements/{consentementId} {
+      allow read: if connecte() && (
+        (resource != null && (resource.data.patientId == moi() || resource.data.proId == moi()))
+        // Document pas encore créé : chacun peut vérifier « le sien ».
+        || consentementId.matches('^' + moi() + '_.*')
+        || consentementId.matches('.*_' + moi() + '$')
+      );
+      allow create: if connecte()
+        && request.resource.data.patientId == moi()
+        && consentementId == moi() + '_' + request.resource.data.proId;
+      allow update: if connecte()
+        && resource.data.patientId == moi()
+        && modifies().hasOnly(['estActif', 'dateAccord']);
+      allow delete: if false;
+    }
+
+    // ------------------------------------------------------ dossiers de santé
+    // Le patient, ou un professionnel avec un consentement ACTIF.
+    match /dossiers/{patientId}/{document=**} {
+      allow read, write: if estMoi(patientId)
+        || (aLeRole('professionnel') && consentementActif(patientId));
     }
   }
 }

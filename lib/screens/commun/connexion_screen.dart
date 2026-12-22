@@ -1,10 +1,8 @@
-import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../models/numero_telephone.dart';
-import '../../models/utilisateur.dart';
 import '../../services/auth_service.dart';
 import '../../services/utilisateur_service.dart';
 import '../../theme.dart';
@@ -101,8 +99,6 @@ class _ConnexionScreenState extends State<ConnexionScreen> {
                   const _Logo(),
                   const SizedBox(height: 32),
                   if (_repriseEchouee) ..._vueRepriseEchouee(textes) else ..._vueNumero(textes),
-                  // Visible seulement pendant le développement, jamais dans l'APK final.
-                  if (kDebugMode) const _ModeDemo(),
                 ],
               ),
       ),
@@ -177,33 +173,6 @@ class _Logo extends StatelessWidget {
         const Text('Déclarer un besoin, être aidé, suivre sa santé.',
             textAlign: TextAlign.center),
       ],
-    );
-  }
-}
-
-/// PROVISOIRE : permet à l'équipe de tester les 3 interfaces sans SMS, avec les
-/// identifiants de demo.dart. À supprimer en même temps que demo.dart.
-class _ModeDemo extends StatelessWidget {
-  const _ModeDemo();
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 32),
-      child: ExpansionTile(
-        leading: const Icon(Icons.developer_mode),
-        title: const Text('Mode démo (développement)'),
-        shape: const Border(),
-        children: [
-          for (final role in Role.values)
-            ListTile(
-              minTileHeight: SanadMesures.zoneTactileMin,
-              leading: const Icon(Icons.arrow_forward),
-              title: Text('Démo : ${role.libelle}'),
-              onTap: () => context.go(role.accueil),
-            ),
-        ],
-      ),
     );
   }
 }

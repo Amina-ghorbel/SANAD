@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../demo.dart';
+import '../../services/session_courante.dart';
 import '../../models/rendez_vous.dart';
 import '../../models/traitement.dart';
 import '../../services/auth_service.dart';
@@ -28,7 +28,7 @@ class DossierPatientScreen extends StatefulWidget {
 
   final String patientId;
 
-  /// Identifiant du professionnel ; sinon lu dans la session (ou demo.dart).
+  /// Identifiant du professionnel ; sinon lu dans la session.
   final String? proId;
   final AuthService? auth;
   final SanteService? sante;
@@ -41,7 +41,7 @@ class _DossierPatientScreenState extends State<DossierPatientScreen> {
   late final _auth = widget.auth ?? AuthService();
   late final _service = widget.sante ?? SanteService();
 
-  late final String _proId = widget.proId ?? _auth.session?.uid ?? idProfessionnelDemo;
+  late final String _proId = widget.proId ?? _auth.session?.uid ?? SessionCourante.instance.uid ?? '';
 
   late final Stream<bool> _consentement =
       _service.suivreConsentement(widget.patientId, _proId);

@@ -1,11 +1,14 @@
 // Profil intervenant : vérification de la pièce d'identité + note moyenne.
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../services/auth_service.dart';
 import '../../services/mission_service.dart';
 import '../../theme.dart';
 import 'widgets_intervenant.dart';
+import '../../widgets/etat_erreur.dart';
 
 class ProfilIntervenantScreen extends StatefulWidget {
   const ProfilIntervenantScreen({super.key});
@@ -29,7 +32,7 @@ class _ProfilIntervenantScreenState extends State<ProfilIntervenantScreen> {
         afficherMessage(context, 'Pièce envoyée, en attente de vérification.');
       }
     } catch (e) {
-      if (context.mounted) afficherMessage(context, 'Erreur : $e');
+      if (context.mounted) afficherMessage(context, messageErreur(e));
     }
   }
 
@@ -43,8 +46,8 @@ class _ProfilIntervenantScreenState extends State<ProfilIntervenantScreen> {
           builder: (context, snap) {
             final m = snap.data?.data() ?? {};
             final verifie = (m['estVerifie'] ?? false) as bool;
-            final aPiece =
-                m['pieceIdentiteBase64'] != null || m['pieceIdentiteUrl'] != null;
+            final aPiece = m['pieceIdentiteDeposee'] == true ||
+                m['pieceIdentiteBase64'] != null; // ancien format
             return Card(
               child: Padding(
                 padding: const EdgeInsets.all(16),
@@ -101,6 +104,15 @@ class _ProfilIntervenantScreenState extends State<ProfilIntervenantScreen> {
                 subtitle: Text('${r?.nombre ?? 0} avis'),
               ),
             );
+          },
+        ),
+        const SizedBox(height: 24),
+        BoutonContour(
+          icone: Icons.logout,
+          texte: 'Se déconnecter',
+          onPressed: () async {
+            await AuthService().deconnecter();
+            if (context.mounted) context.go('/connexion');
           },
         ),
       ]),

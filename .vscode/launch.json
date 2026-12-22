@@ -1,0 +1,12 @@
+{
+  // F5 lance toujours l'application Flutter SANAD (et jamais CMake / C++).
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "SANAD (Flutter)",
+      "type": "dart",
+      "request": "launch",
+      "program": "lib/main.dart"
+    }
+  ]
+}

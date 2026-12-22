@@ -2,7 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../demo.dart';
+import '../../services/session_courante.dart';
 import '../../models/contact_urgence.dart';
 import '../../models/numero_telephone.dart';
 import '../../models/utilisateur.dart';
@@ -29,9 +29,8 @@ class _ProfilScreenState extends State<ProfilScreen> {
 
   late final Session? _session = _auth.session;
 
-  // En mode démo (personne non connectée), on utilise l'identifiant de demo.dart,
-  // le même que celui lu aujourd'hui par l'alerte d'urgence.
-  late final String _uid = _session?.uid ?? idPersonneDemo;
+  // Personne connectée (le routeur garantit qu'il y en a une).
+  late final String _uid = _session?.uid ?? SessionCourante.instance.uid ?? '';
 
   // Les flux sont créés une seule fois, pas à chaque reconstruction.
   late final Stream<Utilisateur?> _profil = _service.suivre(_uid);
@@ -150,7 +149,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
           }
           final u = snapshot.data;
           final telephone = u?.telephone ?? _session?.telephone ?? '';
-          return SanadCard(
+          final carte = SanadCard(
             couleur: SanadCouleurs.orange,
             child: Row(
               children: [
@@ -167,7 +166,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
                     children: [
                       Text(u?.nom ?? 'Profil non renseigné', style: textes.titleMedium),
                       if (telephone.isNotEmpty) Text(telephone),
-                      Text(_session == null ? 'Mode démo' : u?.role.libelle ?? ''),
+                      Text(u?.role.libelle ?? ''),
                     ],
                   ),
                 ),
@@ -179,6 +178,25 @@ class _ProfilScreenState extends State<ProfilScreen> {
                   ),
               ],
             ),
+          );
+          if (u == null) return carte;
+          return Column(
+            children: [
+              carte,
+              const SizedBox(height: 12),
+              SanadCard(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: SwitchListTile(
+                  secondary: const Icon(Icons.personal_injury_outlined, size: 30),
+                  title: const Text('Détection de chute'),
+                  subtitle: const Text(
+                      'Si le téléphone détecte une chute, l\'alerte s\'ouvre toute seule.'),
+                  value: u.detectionChute,
+                  onChanged: (actif) =>
+                      _ecrire(_service.modifierDetectionChute(_uid, actif)),
+                ),
+              ),
+            ],
           );
         },
       );

@@ -3,12 +3,14 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../services/mission_service.dart';
 import '../../theme.dart';
 import 'widgets_intervenant.dart';
+import '../../widgets/etat_erreur.dart';
 
 class MissionScreen extends StatefulWidget {
   const MissionScreen({super.key, required this.id});
@@ -30,7 +32,7 @@ class _MissionScreenState extends State<MissionScreen> {
     } on DemandeDejaPriseException catch (e) {
       if (mounted) afficherMessage(context, e.toString());
     } catch (e) {
-      if (mounted) afficherMessage(context, 'Erreur : $e');
+      if (mounted) afficherMessage(context, messageErreur(e));
     } finally {
       if (mounted) setState(() => _occupe = false);
     }
@@ -101,6 +103,14 @@ class _MissionScreenState extends State<MissionScreen> {
                             () => _service.changerStatut(b.id, suivant),
                             'Statut mis à jour.'),
                   ),
+                const SizedBox(height: 12),
+                // Le même chat que la personne aidée (besoins/{id}/messages).
+                BoutonContour(
+                  icone: Icons.chat_bubble_outline,
+                  texte: 'Discuter avec la personne',
+                  onPressed: () =>
+                      context.push('${GoRouterState.of(context).uri.path}/chat'),
+                ),
                 const SizedBox(height: 20),
                 _SectionTicket(besoin: b, service: _service, onAction: _action),
               ],

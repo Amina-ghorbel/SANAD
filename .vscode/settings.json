@@ -1,0 +1,6 @@
+{
+  // Projet Flutter : on désactive les questions de l'extension CMake.
+  "cmake.ignoreCMakeListsMissing": true,
+  "cmake.configureOnOpen": false,
+  "cmake.autoSelectActiveFolder": false
+}

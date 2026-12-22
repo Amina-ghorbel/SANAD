@@ -1,7 +1,7 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../demo.dart';
+import '../../services/session_courante.dart';
 import '../../models/besoin.dart';
 import '../../services/besoin_service.dart';
 import '../../theme.dart';
@@ -25,7 +25,7 @@ class AccueilScreen extends StatelessWidget {
           // 120 px en bas : place pour le bouton URGENCE (SanadShell).
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 120),
           children: [
-            const Apparition(child: _EnTete(prenom: 'Yasmine')),
+            Apparition(child: _EnTete(prenom: SessionCourante.instance.prenom)),
             const SizedBox(height: 22),
             Semantics(
               header: true,
@@ -121,10 +121,13 @@ class _EnTete extends StatelessWidget {
               shape: BoxShape.circle,
               border: Border.all(color: SanadCouleurs.noir, width: 2),
             ),
-            child: const CircleAvatar(
+            child: CircleAvatar(
               radius: 30,
               backgroundColor: SanadCouleurs.blanc,
-              backgroundImage: AssetImage('assets/images/av_yasmine.png'),
+              child: Text(
+                prenom.isEmpty ? '🙂' : prenom.substring(0, 1).toUpperCase(),
+                style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: SanadCouleurs.noir),
+              ),
             ),
           ),
           const SizedBox(width: 14),
@@ -132,7 +135,7 @@ class _EnTete extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('${_salutation()} $prenom',
+                Text(prenom.isEmpty ? _salutation() : '${_salutation()} $prenom',
                     style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900)),
                 Text(_dateDuJour(), style: const TextStyle(fontSize: 16)),
               ],
@@ -214,15 +217,16 @@ class _DemandeEnCours extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<List<Besoin>>(
-      stream: BesoinService().mesDemandes(idPersonneDemo),
+      stream: BesoinService().mesDemandes(SessionCourante.instance.uidObligatoire),
       builder: (context, snapshot) {
         final enCours = (snapshot.data ?? const <Besoin>[])
-            .where((b) => b.statut != StatutBesoin.termine)
+            .where((b) => b.statut.estActive)
             .toList();
         if (enCours.isEmpty) return const SizedBox.shrink(); // rien à afficher
 
         final b = enCours.first; // la plus récente (liste déjà triée)
-        final avancement = (b.statut.index + 1) / StatutBesoin.values.length;
+        final avancement =
+            (StatutBesoin.parcours.indexOf(b.statut) + 1) / StatutBesoin.parcours.length;
         return CarteOmbree(
           descriptionTalkBack: 'Demande en cours : ${b.categorie.libelle}, ${b.statut.libelle}',
           onTap: () => context.go('/demandes/${b.id}'),

@@ -10,6 +10,7 @@ import '../../services/utilisateur_service.dart';
 import '../../theme.dart';
 import '../../widgets/sanad_button.dart';
 import '../../widgets/sanad_card.dart';
+import '../../widgets/etat_erreur.dart';
 
 class EvaluerScreen extends StatefulWidget {
   const EvaluerScreen({super.key, required this.besoinId});
@@ -67,7 +68,7 @@ class _EvaluerScreenState extends State<EvaluerScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Erreur : $e')));
+            .showSnackBar(SnackBar(content: Text(messageErreur(e))));
       }
     } finally {
       if (mounted) setState(() => _enCours = false);
@@ -82,7 +83,7 @@ class _EvaluerScreenState extends State<EvaluerScreen> {
       body: StreamBuilder<Besoin>(
         stream: BesoinService().suivre(widget.besoinId),
         builder: (context, snapshot) {
-          if (snapshot.hasError) return Center(child: Text('Erreur : ${snapshot.error}'));
+          if (snapshot.hasError) return EtatErreur(snapshot.error);
           if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
 
           final besoin = snapshot.data!;

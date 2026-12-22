@@ -10,6 +10,7 @@ import '../../widgets/categorie_visuel.dart';
 import '../../widgets/etapes_statut.dart';
 import '../../widgets/sanad_button.dart';
 import '../../widgets/sanad_card.dart';
+import '../../widgets/etat_erreur.dart';
 
 /// Suivi d'une demande en temps réel (maquette s05).
 ///
@@ -28,7 +29,7 @@ class SuiviScreen extends StatelessWidget {
       body: StreamBuilder<Besoin>(
         stream: BesoinService().suivre(id),
         builder: (context, snapshot) {
-          if (snapshot.hasError) return Center(child: Text('Erreur : ${snapshot.error}'));
+          if (snapshot.hasError) return EtatErreur(snapshot.error);
           if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
 
           final besoin = snapshot.data!;
@@ -76,6 +77,7 @@ class SuiviScreen extends StatelessWidget {
               else
                 _CarteIntervenant(intervenantId: besoin.intervenantId!),
               const SizedBox(height: 24),
+              if (besoin.statut == StatutBesoin.enAttente) _BoutonAnnuler(id: id),
               // Le chat n'a de sens qu'une fois un intervenant trouvé.
               if (besoin.intervenantId != null)
                 SanadButton(
@@ -152,6 +154,60 @@ class _CarteIntervenant extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+/// « Annuler ma demande » : seulement tant qu'aucun intervenant n'a accepté.
+class _BoutonAnnuler extends StatefulWidget {
+  const _BoutonAnnuler({required this.id});
+  final String id;
+
+  @override
+  State<_BoutonAnnuler> createState() => _BoutonAnnulerState();
+}
+
+class _BoutonAnnulerState extends State<_BoutonAnnuler> {
+  bool _enCours = false;
+
+  Future<void> _annuler() async {
+    final confirme = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Annuler la demande ?'),
+        content: const Text('Les intervenants ne la verront plus.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Non')),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Oui, annuler')),
+        ],
+      ),
+    );
+    if (confirme != true || !mounted) return;
+    setState(() => _enCours = true);
+    String message;
+    try {
+      final ok = await BesoinService().annuler(widget.id);
+      message = ok
+          ? 'Demande annulée.'
+          : 'Trop tard : un intervenant vient d\'accepter votre demande.';
+    } catch (e) {
+      message = messageErreur(e);
+    }
+    if (!mounted) return;
+    setState(() => _enCours = false);
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: SanadButton(
+        texte: 'Annuler ma demande',
+        icone: Icons.close,
+        couleur: SanadCouleurs.blanc,
+        onPressed: _enCours ? null : _annuler,
+      ),
     );
   }
 }

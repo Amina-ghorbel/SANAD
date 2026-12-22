@@ -17,9 +17,14 @@ class BoutonDictee extends StatefulWidget {
     super.key,
     required this.onTexte,
     this.demarrerAuto = false,
+    this.onFin,
   });
 
   final ValueChanged<String> onTexte;
+
+  /// Appelé quand l'écoute s'arrête (silence ou appui) : l'assistant IA
+  /// peut alors analyser la phrase complète.
+  final VoidCallback? onFin;
 
   /// true : l'écoute démarre dès l'ouverture de l'écran.
   final bool demarrerAuto;
@@ -42,10 +47,11 @@ class _BoutonDicteeState extends State<BoutonDictee> {
   Future<void> _initialiser() async {
     // Demande la permission micro et prépare le moteur de reconnaissance.
     final ok = await _reconnaissance.initialize(
-      onStatus: (_) {
+      onStatus: (statut) {
         if (mounted) {
           setState(() => _ecoute = _reconnaissance.isListening);
         }
+        if (statut == 'done') widget.onFin?.call(); // fin de la dictée
       },
       onError: (_) {
         if (mounted) setState(() => _ecoute = false);

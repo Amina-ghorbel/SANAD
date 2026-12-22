@@ -1,15 +1,18 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../demo.dart';
 import '../../models/message_chat.dart';
 import '../../services/chat_service.dart';
+import '../../services/session_courante.dart';
 import '../../theme.dart';
+import '../../widgets/etat_erreur.dart';
 
 class ChatScreen extends StatefulWidget {
-  const ChatScreen({super.key, required this.besoinId, this.monId = idPersonneDemo});
+  const ChatScreen({super.key, required this.besoinId, this.monId});
 
   final String besoinId;
-  final String monId;
+
+  /// Injectable dans les tests ; sinon la personne connectée (demandeur ou intervenant).
+  final String? monId;
 
   @override
   State<ChatScreen> createState() => _ChatScreenState();
@@ -17,6 +20,7 @@ class ChatScreen extends StatefulWidget {
 
 class _ChatScreenState extends State<ChatScreen> {
   final _service = ChatService();
+  late final String _monId = widget.monId ?? SessionCourante.instance.uid ?? '';
   final _champ = TextEditingController();
   bool _envoiEnCours = false;
 
@@ -31,12 +35,12 @@ class _ChatScreenState extends State<ChatScreen> {
     if (texte.isEmpty || _envoiEnCours) return;
     setState(() => _envoiEnCours = true);
     try {
-      await _service.envoyer(widget.besoinId, widget.monId, texte);
+      await _service.envoyer(widget.besoinId, _monId, texte);
       _champ.clear();
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Message non envoyé : $e')));
+            .showSnackBar(SnackBar(content: Text('Message non envoyé. ${messageErreur(e)}')));
       }
     } finally {
       if (mounted) setState(() => _envoiEnCours = false);
@@ -54,7 +58,7 @@ class _ChatScreenState extends State<ChatScreen> {
               stream: _service.messages(widget.besoinId),
               builder: (context, snapshot) {
                 if (snapshot.hasError) {
-                  return Center(child: Text('Erreur : ${snapshot.error}'));
+                  return EtatErreur(snapshot.error);
                 }
                 if (!snapshot.hasData) {
                   return const Center(child: CircularProgressIndicator());
@@ -76,7 +80,7 @@ class _ChatScreenState extends State<ChatScreen> {
                   separatorBuilder: (_, _) => const SizedBox(height: 8),
                   itemBuilder: (context, i) => _Bulle(
                     message: messages[i],
-                    estMoi: messages[i].expediteurId == widget.monId,
+                    estMoi: messages[i].expediteurId == _monId,
                   ),
                 );
               },

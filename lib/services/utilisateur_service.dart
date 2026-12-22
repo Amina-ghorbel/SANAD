@@ -50,6 +50,10 @@ class UtilisateurService {
   Future<void> modifierNom(String uid, String nom) =>
       _utilisateur(uid).set({'nom': nom}, SetOptions(merge: true));
 
+  /// Active ou désactive la détection automatique de chute.
+  Future<void> modifierDetectionChute(String uid, bool actif) =>
+      _utilisateur(uid).set({'detectionChute': actif}, SetOptions(merge: true));
+
   // ------------------------------------------------------ contacts d'urgence
 
   /// Les contacts en temps réel, par ordre alphabétique.

@@ -1,7 +1,7 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../demo.dart';
+import '../../services/session_courante.dart';
 import '../../models/consentement.dart';
 import '../../models/utilisateur.dart';
 import '../../services/auth_service.dart';
@@ -31,7 +31,7 @@ class _ProfilProfessionnelScreenState extends State<ProfilProfessionnelScreen> {
   late final _sante = widget.sante ?? SanteService();
 
   late final Session? _session = _auth.session;
-  late final String _uid = _session?.uid ?? idProfessionnelDemo;
+  late final String _uid = _session?.uid ?? SessionCourante.instance.uid ?? '';
 
   late final Stream<Utilisateur?> _profil = _utilisateurs.suivre(_uid);
   late final Stream<List<PatientAutorise>> _patients = _sante.mesPatients(_uid);
@@ -65,7 +65,6 @@ class _ProfilProfessionnelScreenState extends State<ProfilProfessionnelScreen> {
                   if (specialite.isNotEmpty) Text(specialite),
                   if ((u?.telephone ?? _session?.telephone ?? '').isNotEmpty)
                     Text(u?.telephone ?? _session!.telephone),
-                  if (_session == null) const Text('Mode démo'),
                 ],
               );
             },

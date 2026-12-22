@@ -19,15 +19,17 @@ import 'screens/intervenant/profil_intervenant_screen.dart';
 import 'screens/professionnel/dossier_patient_screen.dart';
 import 'screens/professionnel/mes_patients_screen.dart';
 import 'screens/professionnel/profil_professionnel_screen.dart';
+import 'services/session_courante.dart';
 import 'theme.dart';
 import 'widgets/sanad_shell.dart';
+import 'widgets/surveillance_chute.dart';
 
 // ---------------------------------------------------------------------------
 // Toutes les routes de SANAD.
 //
-// Pour l'instant chaque route affiche EcranAFaire (écran provisoire).
-// Quand vous écrivez un vrai écran, remplacez simplement EcranAFaire(...) par
-// votre widget, par exemple : builder: (context, state) => const AccueilScreen().
+// Les pages sont PROTÉGÉES : `redirect` renvoie vers la connexion une personne
+// non connectée, et chaque rôle ne voit que ses propres pages
+// (voir SessionCourante.redirection).
 // ---------------------------------------------------------------------------
 
 /// Clé du navigateur principal : les routes qui l'utilisent s'affichent
@@ -37,6 +39,18 @@ final _cleRacine = GlobalKey<NavigatorState>();
 final routeur = GoRouter(
   navigatorKey: _cleRacine,
   initialLocation: '/connexion',
+  // Le routeur réévalue la redirection à chaque connexion / déconnexion /
+  // changement de profil.
+  refreshListenable: SessionCourante.instance,
+  redirect: (context, state) {
+    final session = SessionCourante.instance;
+    return SessionCourante.redirection(
+      pret: session.pret,
+      connecte: session.connecte,
+      role: session.profil?.role,
+      adresse: state.matchedLocation,
+    );
+  },
   routes: [
     // ---------------- Commun : connexion ----------------
     GoRoute(
@@ -53,12 +67,18 @@ final routeur = GoRouter(
     GoRoute(
       path: '/urgence',
       parentNavigatorKey: _cleRacine,
-      builder: (context, state) => const UrgenceScreen(),
+      // ?chute=1 : ouvert automatiquement après une chute détectée.
+      builder: (context, state) => UrgenceScreen(
+        apresChute: state.uri.queryParameters['chute'] == '1',
+      ),
     ),
 
     // ---------------- Personne aidée : 4 onglets ----------------
     StatefulShellRoute.indexedStack(
-      builder: (context, state, navigationShell) => SanadShell(
+      builder: (context, state, navigationShell) => SurveillanceChute(
+        // Désactivable par la personne dans son profil.
+        active: SessionCourante.instance.profil?.detectionChute ?? true,
+        child: SanadShell(
         navigationShell: navigationShell,
         couleurProfil: SanadCouleurs.orange,
         afficherUrgence: true,
@@ -68,6 +88,7 @@ final routeur = GoRouter(
           Onglet('Santé', Icons.favorite_outline, Icons.favorite),
           Onglet('Profil', Icons.person_outline, Icons.person),
         ],
+        ),
       ),
       branches: [
         StatefulShellBranch(routes: [
@@ -82,7 +103,8 @@ final routeur = GoRouter(
                 // lancer la dictée tout de suite (raccourci « Dicter » de l'accueil).
                 builder: (context, state) => DeclarerScreen(
                   categorie: Categorie.values
-                      .byName(state.uri.queryParameters['categorie'] ?? 'autre'),
+                          .asNameMap()[state.uri.queryParameters['categorie']] ??
+                      Categorie.autre,
                   demarrerDictee: state.uri.queryParameters['voix'] == '1',
                 ),
               ),
@@ -151,6 +173,13 @@ final routeur = GoRouter(
                 // Fiche d'une demande : accepter (transaction) puis suivre la mission.
                 builder: (context, state) =>
                     MissionScreen(id: state.pathParameters['id']!),
+                routes: [
+                  GoRoute(
+                    path: 'chat', // le même chat que la personne aidée
+                    builder: (context, state) =>
+                        ChatScreen(besoinId: state.pathParameters['id']!),
+                  ),
+                ],
               ),
             ],
           ),
@@ -164,6 +193,13 @@ final routeur = GoRouter(
                 path: ':id',
                 builder: (context, state) =>
                     MissionScreen(id: state.pathParameters['id']!),
+                routes: [
+                  GoRoute(
+                    path: 'chat',
+                    builder: (context, state) =>
+                        ChatScreen(besoinId: state.pathParameters['id']!),
+                  ),
+                ],
               ),
             ],
           ),

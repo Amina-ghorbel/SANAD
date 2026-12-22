@@ -1,11 +1,12 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../demo.dart';
+import '../../services/session_courante.dart';
 import '../../models/besoin.dart';
 import '../../services/besoin_service.dart';
 import '../../widgets/categorie_visuel.dart';
 import '../../widgets/sanad_card.dart';
+import '../../widgets/etat_erreur.dart';
 
 /// Onglet « Demandes » : la liste des demandes de la personne, mise à jour en direct.
 class MesDemandesScreen extends StatelessWidget {
@@ -17,10 +18,10 @@ class MesDemandesScreen extends StatelessWidget {
       appBar: AppBar(title: const Text('Mes demandes')),
       // StreamBuilder écoute le Stream et redessine l'écran à chaque nouvelle valeur.
       body: StreamBuilder<List<Besoin>>(
-        stream: BesoinService().mesDemandes(idPersonneDemo),
+        stream: BesoinService().mesDemandes(SessionCourante.instance.uidObligatoire),
         builder: (context, snapshot) {
           if (snapshot.hasError) {
-            return Center(child: Text('Erreur : ${snapshot.error}'));
+            return EtatErreur(snapshot.error);
           }
           if (!snapshot.hasData) {
             return const Center(child: CircularProgressIndicator()); // chargement

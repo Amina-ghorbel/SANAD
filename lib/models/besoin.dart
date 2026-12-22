@@ -6,10 +6,19 @@ enum StatutBesoin {
   enAttente('En attente'),
   accepte('Acceptée'),
   enCours('En cours'),
-  termine('Terminée');
+  termine('Terminée'),
+
+  /// Annulée par la personne avant qu'un intervenant ne l'accepte.
+  annule('Annulée');
 
   const StatutBesoin(this.libelle);
   final String libelle;
+
+  /// Les 4 étapes du parcours normal (sans « Annulée »).
+  static const parcours = [enAttente, accepte, enCours, termine];
+
+  /// Demande encore active (ni terminée ni annulée).
+  bool get estActive => this != termine && this != annule;
 }
 
 /// Catégories proposées sur l'écran d'accueil (les 4 grosses tuiles).
@@ -88,14 +97,14 @@ class Besoin {
     final d = doc.data() ?? <String, dynamic>{};
     return Besoin(
       id: doc.id,
-      categorie: Categorie.values.byName(d['categorie'] as String? ?? 'autre'),
+      categorie: Categorie.values.asNameMap()[d['categorie']] ?? Categorie.autre,
       description: d['description'] as String? ?? '',
       demandeurId: d['demandeurId'] as String? ?? '',
       budget: (d['budget'] as num?)?.toDouble(),
       estBenevole: d['estBenevole'] as bool? ?? true,
       estUrgent: d['estUrgent'] as bool? ?? false,
       lieu: d['lieu'] as GeoPoint?,
-      statut: StatutBesoin.values.byName(d['statut'] as String? ?? 'enAttente'),
+      statut: StatutBesoin.values.asNameMap()[d['statut']] ?? StatutBesoin.enAttente,
       intervenantId: d['intervenantId'] as String?,
       dateCreation: (d['dateCreation'] as Timestamp?)?.toDate(),
     );

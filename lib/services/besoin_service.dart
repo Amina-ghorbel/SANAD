@@ -61,6 +61,19 @@ class BesoinService {
     });
   }
 
+  /// La personne annule sa demande, SEULEMENT tant que personne ne l'a acceptée
+  /// (transaction : si un intervenant accepte au même moment, l'annulation
+  /// échoue proprement). Renvoie false si c'est trop tard.
+  Future<bool> annuler(String id) {
+    final ref = _besoins.doc(id);
+    return _db.runTransaction<bool>((tx) async {
+      final snap = await tx.get(ref);
+      if (snap.data()?['statut'] != StatutBesoin.enAttente.name) return false;
+      tx.update(ref, {'statut': StatutBesoin.annule.name});
+      return true;
+    });
+  }
+
   /// L'intervenant fait avancer la mission (en cours, terminée).
   Future<void> changerStatut(String id, StatutBesoin statut) =>
       _besoins.doc(id).update({'statut': statut.name});

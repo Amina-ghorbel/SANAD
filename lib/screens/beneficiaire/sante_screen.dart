@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../demo.dart';
+import '../../services/session_courante.dart';
 import '../../models/rendez_vous.dart';
 import '../../models/traitement.dart';
 import '../../services/auth_service.dart';
@@ -31,8 +31,7 @@ class _SanteScreenState extends State<SanteScreen> {
   late final _service = widget.sante ?? SanteService();
   late final _rappels = widget.rappels ?? RappelService();
 
-  // En mode démo (personne non connectée), on utilise l'identifiant de demo.dart.
-  late final String _uid = _auth.session?.uid ?? idPersonneDemo;
+  late final String _uid = _auth.session?.uid ?? SessionCourante.instance.uid ?? '';
 
   // Les flux sont créés une seule fois, pas à chaque reconstruction.
   late final Stream<List<Traitement>> _traitements = _service.traitements(_uid);

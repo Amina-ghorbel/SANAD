@@ -12,13 +12,30 @@ class EtapesStatut extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (statut == StatutBesoin.annule) {
+      return Semantics(
+        label: 'Demande annulée',
+        excludeSemantics: true,
+        child: const Row(
+          children: [
+            Icon(Icons.cancel_outlined, size: 32),
+            SizedBox(width: 12),
+            Expanded(
+              child: Text('Demande annulée',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+            ),
+          ],
+        ),
+      );
+    }
+    final actuel = StatutBesoin.parcours.indexOf(statut);
     return Semantics(
       label: 'Statut de la demande : ${statut.libelle}',
       excludeSemantics: true,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          for (final etape in StatutBesoin.values)
+          for (final (i, etape) in StatutBesoin.parcours.indexed)
             Expanded(
               child: Column(
                 children: [
@@ -27,10 +44,10 @@ class EtapesStatut extends StatelessWidget {
                     height: 36,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: etape.index <= statut.index ? SanadCouleurs.vert : SanadCouleurs.blanc,
+                      color: i <= actuel ? SanadCouleurs.vert : SanadCouleurs.blanc,
                       border: Border.all(color: SanadCouleurs.noir, width: 2),
                     ),
-                    child: etape.index <= statut.index ? const Icon(Icons.check, size: 20) : null,
+                    child: i <= actuel ? const Icon(Icons.check, size: 20) : null,
                   ),
                   const SizedBox(height: 6),
                   Text(

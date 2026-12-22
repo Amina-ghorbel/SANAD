@@ -3,8 +3,9 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../demo.dart';
+import '../../services/session_courante.dart';
 import '../../models/besoin.dart';
+import '../../services/assistant_service.dart';
 import '../../services/besoin_service.dart';
 import '../../services/localisation_service.dart';
 import '../../theme.dart';
@@ -12,6 +13,7 @@ import '../../widgets/bouton_dictee.dart';
 import '../../widgets/carte_ombree.dart';
 import '../../widgets/categorie_visuel.dart';
 import '../../widgets/sanad_button.dart';
+import '../../widgets/etat_erreur.dart';
 
 /// Déclarer un besoin (maquette s04).
 ///
@@ -32,7 +34,14 @@ class DeclarerScreen extends StatefulWidget {
 
 class _DeclarerScreenState extends State<DeclarerScreen> {
   final _service = BesoinService();
+  final _assistant = AssistantService();
   final _description = TextEditingController();
+
+  /// Catégorie modifiable : l'assistant IA peut la corriger.
+  late Categorie _categorie = widget.categorie;
+
+  bool _analyseEnCours = false;
+  DemandeComprise? _comprise; // ce que l'assistant a compris
 
   /// Suggestions en un appui, selon la catégorie : moins de texte à taper.
   static const _suggestions = {
@@ -77,6 +86,28 @@ class _DeclarerScreenState extends State<DeclarerScreen> {
     );
   }
 
+  /// Assistant IA : comprend la phrase et remplit le formulaire à la place
+  /// de la personne (catégorie, description, urgence, budget).
+  Future<void> _comprendre() async {
+    final texte = _description.text.trim();
+    if (texte.isEmpty || _analyseEnCours) return;
+    setState(() => _analyseEnCours = true);
+    final r = await _assistant.comprendre(texte);
+    if (!mounted) return;
+    setState(() {
+      _analyseEnCours = false;
+      _comprise = r;
+      _categorie = r.categorie;
+      _urgent = r.estUrgent;
+      if (r.budget != null && _budgets.contains(r.budget)) _budget = r.budget;
+      _description.value = TextEditingValue(
+        text: r.description,
+        selection: TextSelection.collapsed(offset: r.description.length),
+      );
+    });
+    HapticFeedback.mediumImpact();
+  }
+
   /// Ajoute une suggestion au texte (séparée par une virgule).
   void _ajouterSuggestion(String mot) {
     final actuel = _description.text.trim();
@@ -101,7 +132,7 @@ class _DeclarerScreenState extends State<DeclarerScreen> {
       isScrollControlled: true,
       backgroundColor: SanadCouleurs.fond,
       builder: (_) => _Recapitulatif(
-        categorie: widget.categorie,
+        categorie: _categorie,
         description: _description.text.trim(),
         position: _position,
         budget: _budget,
@@ -117,9 +148,9 @@ class _DeclarerScreenState extends State<DeclarerScreen> {
     final p = _position?.position;
     try {
       final id = await _service.declarer(Besoin(
-        categorie: widget.categorie,
+        categorie: _categorie,
         description: _description.text.trim(),
-        demandeurId: idPersonneDemo,
+        demandeurId: SessionCourante.instance.uidObligatoire,
         budget: _budget,
         estBenevole: _benevole,
         estUrgent: _urgent,
@@ -136,7 +167,7 @@ class _DeclarerScreenState extends State<DeclarerScreen> {
       if (!mounted) return;
       setState(() => _envoiEnCours = false);
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text('Envoi impossible, vérifiez votre connexion. ($erreur)'),
+        content: Text('Envoi impossible. ${messageErreur(erreur)}'),
       ));
     }
   }
@@ -145,7 +176,7 @@ class _DeclarerScreenState extends State<DeclarerScreen> {
   Widget build(BuildContext context) {
     final textes = Theme.of(context).textTheme;
     return Scaffold(
-      appBar: AppBar(title: Text(widget.categorie.libelle)),
+      appBar: AppBar(title: Text(_categorie.libelle)),
       body: ListView(
         // 120 px en bas : place pour le bouton URGENCE.
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 120),
@@ -167,18 +198,28 @@ class _DeclarerScreenState extends State<DeclarerScreen> {
             spacing: 8,
             runSpacing: 8,
             children: [
-              for (final mot in _suggestions[widget.categorie]!)
+              for (final mot in _suggestions[_categorie]!)
                 ActionChip(
                   avatar: const Icon(Icons.add, size: 18),
                   label: Text(mot),
                   side: SanadMesures.cote,
-                  backgroundColor: widget.categorie.couleurClaire,
+                  backgroundColor: _categorie.couleurClaire,
                   onPressed: () => _ajouterSuggestion(mot),
                 ),
             ],
           ),
           const SizedBox(height: 14),
-          BoutonDictee(onTexte: _recevoirDictee, demarrerAuto: widget.demarrerDictee),
+          BoutonDictee(
+            onTexte: _recevoirDictee,
+            onFin: _comprendre, // dès qu'on se tait, l'IA analyse
+            demarrerAuto: widget.demarrerDictee,
+          ),
+          const SizedBox(height: 12),
+          _CarteAssistant(
+            enCours: _analyseEnCours,
+            comprise: _comprise,
+            onAnalyser: _comprendre,
+          ),
           const SizedBox(height: 20),
 
           // ---- Où ? (rempli automatiquement) ----
@@ -270,6 +311,96 @@ class _Progression extends StatelessWidget {
           const SizedBox(width: 12),
           Text('Étape $etape/$total', style: const TextStyle(fontWeight: FontWeight.w800)),
         ],
+      ),
+    );
+  }
+}
+
+/// Carte de l'assistant IA : bouton « Remplir pour moi », analyse en cours,
+/// puis ce que SANAD a compris.
+class _CarteAssistant extends StatelessWidget {
+  const _CarteAssistant({required this.enCours, required this.comprise, required this.onAnalyser});
+
+  final bool enCours;
+  final DemandeComprise? comprise;
+  final VoidCallback onAnalyser;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = comprise;
+    return CarteOmbree(
+      couleur: c == null ? const Color(0xFFECE8FB) : SanadCouleurs.violet,
+      onTap: enCours ? null : onAnalyser,
+      descriptionTalkBack: c == null
+          ? 'Laisser SANAD remplir le formulaire à partir de votre phrase'
+          : 'SANAD a compris : ${c.categorie.libelle}${c.estUrgent ? ', urgent' : ''}. Toucher pour analyser à nouveau',
+      child: Semantics(
+        liveRegion: true, // TalkBack annonce le résultat
+        child: Row(
+          children: [
+            const Icon(Icons.auto_awesome, size: 30),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    enCours
+                        ? 'SANAD comprend votre demande…'
+                        : (c == null ? 'Remplir pour moi' : 'SANAD a compris'),
+                    style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+                  ),
+                  if (enCours)
+                    const Padding(
+                      padding: EdgeInsets.only(top: 8),
+                      child: LinearProgressIndicator(),
+                    )
+                  else if (c == null)
+                    const Text(
+                      'Dites votre besoin avec vos mots, même en derja : SANAD remplit le reste.',
+                      style: TextStyle(fontSize: 14),
+                    )
+                  else
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          _Pastille(c.categorie.icone, c.categorie.libelle),
+                          if (c.estUrgent) const _Pastille(Icons.priority_high, 'Urgent'),
+                          if (c.budget != null) _Pastille(Icons.payments_outlined, '${c.budget!.toStringAsFixed(0)} DT'),
+                          _Pastille(c.parIA ? Icons.auto_awesome : Icons.wifi_off, c.parIA ? 'IA Gemini' : 'Hors ligne'),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Pastille extends StatelessWidget {
+  const _Pastille(this.icone, this.texte);
+  final IconData icone;
+  final String texte;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: SanadCouleurs.blanc,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: SanadCouleurs.noir, width: 1.5),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [Icon(icone, size: 16), const SizedBox(width: 4), Text(texte, style: const TextStyle(fontWeight: FontWeight.w700))],
       ),
     );
   }

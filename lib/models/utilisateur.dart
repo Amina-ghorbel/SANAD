@@ -33,6 +33,7 @@ class Utilisateur {
     this.specialite,
     this.estVerifie = false,
     this.dateInscription,
+    this.detectionChute = true,
   });
 
   final String uid;
@@ -48,6 +49,9 @@ class Utilisateur {
   final bool estVerifie;
   final DateTime? dateInscription;
 
+  /// Personne aidée : détection automatique de chute (activée par défaut).
+  final bool detectionChute;
+
   /// null si le document n'existe pas ou n'a pas encore de rôle : le profil
   /// reste alors à compléter.
   static Utilisateur? depuisDonnees(String uid, Map<String, dynamic>? d) {
@@ -61,6 +65,7 @@ class Utilisateur {
       specialite: d['specialite'] as String?,
       estVerifie: d['estVerifie'] as bool? ?? false,
       dateInscription: (d['dateInscription'] as Timestamp?)?.toDate(),
+      detectionChute: d['detectionChute'] as bool? ?? true,
     );
   }
 

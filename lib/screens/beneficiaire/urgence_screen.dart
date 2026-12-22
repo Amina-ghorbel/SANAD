@@ -5,7 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../demo.dart';
+import '../../services/session_courante.dart';
 import '../../models/alerte_urgence.dart';
 import '../../models/contact_urgence.dart';
 import '../../services/localisation_service.dart';
@@ -25,19 +25,24 @@ enum _Etape { compteARebours, envoi, envoyee, sansContact, erreur }
 /// 3. SMS à tous les contacts, avec un lien vers la position.
 /// 4. Enregistrement dans Firestore APRÈS l'envoi (ne retarde jamais le SMS).
 class UrgenceScreen extends StatefulWidget {
-  const UrgenceScreen({super.key});
+  const UrgenceScreen({super.key, this.apresChute = false});
+
+  /// true : ouvert automatiquement après une chute détectée.
+  final bool apresChute;
 
   @override
   State<UrgenceScreen> createState() => _UrgenceScreenState();
 }
 
 class _UrgenceScreenState extends State<UrgenceScreen> {
-  static const _duree = 5; // secondes avant l'envoi automatique
+  // Secondes avant l'envoi automatique. Après une chute, on laisse plus de
+  // temps à la personne pour annuler si tout va bien.
+  late final int _duree = widget.apresChute ? 20 : 5;
   static const _numeroSamu = '190'; // SAMU en Tunisie
 
   final _service = UrgenceService();
   _Etape _etape = _Etape.compteARebours;
-  int _restant = _duree;
+  late int _restant = _duree;
   Timer? _minuteur;
 
   // Avancement affiché pendant l'envoi
@@ -79,7 +84,7 @@ class _UrgenceScreenState extends State<UrgenceScreen> {
       // Position (5 s max) ET contacts en même temps : on n'attend que le plus lent.
       final (position, contacts) = await (
         LocalisationService.positionActuelle(),
-        _service.lireContacts(idPersonneDemo),
+        _service.lireContacts(SessionCourante.instance.uidObligatoire),
       ).wait;
       if (!mounted) return;
       setState(() {
@@ -95,20 +100,20 @@ class _UrgenceScreenState extends State<UrgenceScreen> {
       if (contacts.isEmpty) {
         // On garde quand même une trace de l'alerte.
         _service.enregistrer(AlerteUrgence(
-                demandeurId: idPersonneDemo, smsEnvoyes: 0, position: pointGps))
+                demandeurId: SessionCourante.instance.uidObligatoire, smsEnvoyes: 0, position: pointGps))
             .ignore();
         setState(() => _etape = _Etape.sansContact);
         return;
       }
 
-      final message = _service.composerMessage(prenom: 'Yasmine', position: position.position);
+      final message = _service.composerMessage(prenom: SessionCourante.instance.prenom.isEmpty ? 'Votre proche' : SessionCourante.instance.prenom, position: position.position);
       final envoye = await _service.envoyerSms(contacts, message);
       if (!mounted) return;
       setState(() => _smsOk = envoye);
 
       // Enregistrement APRÈS l'envoi, sans l'attendre (.ignore() : pas de blocage).
       _service.enregistrer(AlerteUrgence(
-              demandeurId: idPersonneDemo, smsEnvoyes: envoye ? contacts.length : 0, position: pointGps))
+              demandeurId: SessionCourante.instance.uidObligatoire, smsEnvoyes: envoye ? contacts.length : 0, position: pointGps))
           .ignore();
 
       setState(() {
@@ -158,13 +163,15 @@ class _UrgenceScreenState extends State<UrgenceScreen> {
             ),
           ),
           const SizedBox(height: 28),
-          const Text('Alerte d\'urgence',
-              style: TextStyle(fontSize: 30, fontWeight: FontWeight.w900)),
+          Text(widget.apresChute ? 'Chute détectée' : 'Alerte d\'urgence',
+              style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w900)),
           const SizedBox(height: 8),
-          const Text(
-            'Vos proches vont recevoir un SMS\navec votre position.',
+          Text(
+            widget.apresChute
+                ? 'Tout va bien ? Touchez « Annuler ».\nSinon, vos proches reçoivent un SMS.'
+                : 'Vos proches vont recevoir un SMS\navec votre position.',
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
           ),
           const Spacer(),
           SanadButton(

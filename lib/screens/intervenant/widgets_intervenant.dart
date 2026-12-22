@@ -4,8 +4,10 @@ import 'package:material_ui/material_ui.dart';
 import '../../models/besoin.dart';
 import '../../theme.dart';
 import '../../widgets/categorie_visuel.dart';
+import '../../widgets/etat_erreur.dart';
 
 const kStatutLibelle = {
+  'annule': 'Annulée',
   'enAttente': 'En attente',
   'accepte': 'Acceptée',
   'enCours': 'En cours',
@@ -13,6 +15,7 @@ const kStatutLibelle = {
 };
 
 const kStatutIcone = {
+  'annule': Icons.cancel_outlined,
   'enAttente': Icons.hourglass_empty,
   'accepte': Icons.check_circle_outline,
   'enCours': Icons.directions_run,
@@ -107,34 +110,13 @@ class BoutonContour extends StatelessWidget {
       );
 }
 
-/// Message d'erreur lisible (cas fréquent : règles Firestore qui refusent l'accès).
+/// Message d'erreur lisible (voir widgets/etat_erreur.dart).
 class ErreurFirestore extends StatelessWidget {
   const ErreurFirestore(this.erreur, {super.key});
   final Object? erreur;
 
   @override
-  Widget build(BuildContext context) {
-    final refuse = '$erreur'.contains('permission-denied');
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(refuse ? Icons.lock_outline : Icons.error_outline, size: 40),
-            const SizedBox(height: 12),
-            Text(
-              refuse
-                  ? "Accès refusé par Firestore.\nPubliez les règles du fichier firestore.rules "
-                      "(console Firebase → Firestore → Règles)."
-                  : 'Erreur : $erreur',
-              textAlign: TextAlign.center,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => EtatErreur(erreur);
 }
 
 void afficherMessage(BuildContext context, String msg) =>

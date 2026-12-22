@@ -72,6 +72,9 @@ class RappelService {
       channelDescription: 'Rappels pour prendre vos médicaments à l\'heure',
       importance: Importance.high,
       priority: Priority.high,
+      // Confidentialité : sur l'écran verrouillé, le nom du médicament est
+      // masqué (donnée de santé).
+      visibility: NotificationVisibility.private,
     ),
   );
 

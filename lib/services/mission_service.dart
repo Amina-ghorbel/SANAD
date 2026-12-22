@@ -7,6 +7,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:image_picker/image_picker.dart';
 
 import 'besoin_service.dart';
+import 'session_courante.dart';
 
 /// Vue légère d'un document `besoins/{id}` (le modèle partagé Besoin n'est pas modifié).
 class BesoinVue {
@@ -71,14 +72,12 @@ class MissionService {
   MissionService({FirebaseFirestore? db, BesoinService? besoins, String? uid})
       : _db = db ?? FirebaseFirestore.instance,
         _besoinService = besoins ?? BesoinService(),
-        uid = uid ?? 'mehdi-test';
+        uid = uid ?? SessionCourante.instance.uid ?? '';
 
   final FirebaseFirestore _db;
   final BesoinService _besoinService;
 
-  /// Intervenant connecté. Provisoire : mehdi-test (comme demo.dart).
-  /// Quand Wala branche la connexion : remplacer par
-  /// FirebaseAuth.instance.currentUser!.uid (en dernier, avec l'équipe).
+  /// Intervenant connecté (lu dans SessionCourante, injectable dans les tests).
   final String uid;
 
   CollectionReference<Map<String, dynamic>> get _besoins =>
@@ -124,7 +123,14 @@ class MissionService {
   /// le statut puis écrit dans la même opération ; si la demande n'est plus
   /// « enAttente », elle renvoie false et on lève une erreur lisible.
   Future<void> accepter(String besoinId) async {
-    final ok = await _besoinService.accepter(besoinId, uid);
+    final bool ok;
+    try {
+      ok = await _besoinService.accepter(besoinId, uid);
+    } on FirebaseException catch (e) {
+      // Les règles cachent aux intervenants une demande déjà prise.
+      if (e.code == 'permission-denied') throw DemandeDejaPriseException();
+      rethrow;
+    }
     if (!ok) throw DemandeDejaPriseException();
   }
 
@@ -228,15 +234,26 @@ class MissionService {
 
   /// Dépose la pièce d'identité ; `estVerifie` reste false jusqu'à validation
   /// par un administrateur (jamais modifiable depuis l'application).
+  ///
+  /// SÉCURITÉ : la photo est rangée dans utilisateurs/{uid}/prive/identite,
+  /// lisible par son propriétaire seulement (règles Firestore). Le profil
+  /// public ne garde qu'un indicateur « déposée ».
   Future<void> soumettrePieceIdentite(XFile photo) async {
     final octets = await photo.readAsBytes();
     if (octets.length > 700 * 1024) {
       throw StateError('Photo trop lourde, reprenez-la de plus loin.');
     }
-    await _db.collection('utilisateurs').doc(uid).set({
-      'pieceIdentiteBase64': base64Encode(octets),
-      'pieceIdentiteDate': FieldValue.serverTimestamp(),
-    }, SetOptions(merge: true));
+    final profil = _db.collection('utilisateurs').doc(uid);
+    final lot = _db.batch()
+      ..set(profil.collection('prive').doc('identite'), {
+        'photoBase64': base64Encode(octets),
+        'date': FieldValue.serverTimestamp(),
+      })
+      ..set(profil, {
+        'pieceIdentiteDeposee': true,
+        'pieceIdentiteDate': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+    await lot.commit();
   }
 
   Future<void> majPosition(Position p) => _db
