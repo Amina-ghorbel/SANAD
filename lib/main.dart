@@ -19,7 +19,10 @@ Future<void> main() async {
   // console : l'enregistrer dans Firebase → App Check → Gérer les jetons de débogage.
   try {
     await FirebaseAppCheck.instance.activate(
-      androidProvider: kDebugMode ? AndroidProvider.debug : AndroidProvider.playIntegrity,
+      // Syntaxe de firebase_app_check 0.5 : un objet « fournisseur ».
+      providerAndroid: kDebugMode
+          ? const AndroidDebugProvider()
+          : const AndroidPlayIntegrityProvider(),
     );
   } catch (_) {
     // Sans App Check, l'application fonctionne ; seul l'assistant IA passe en mode hors ligne.
