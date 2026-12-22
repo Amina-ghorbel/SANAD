@@ -48,6 +48,11 @@ dependencies:
   # Module Santé : rappels de prise de médicaments
   flutter_local_notifications: ^19.0.0
   timezone: ^0.10.0
+  # Assistant IA (Gemini via Firebase AI Logic) et protection App Check
+  firebase_ai: ^5.3.0
+  firebase_app_check: any
+  # Détection de chute (accéléromètre)
+  sensors_plus: any
 
 dev_dependencies:
   flutter_test:
